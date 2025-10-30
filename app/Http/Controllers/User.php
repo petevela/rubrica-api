@@ -14,6 +14,7 @@ use App\Services\WebHookService;
 
 class User extends Controller
 {
+    //Obtener geolocalizacion de un usuario
     private function getGeoLocation($ipAddress){
         try{
             $response = Http::timeout(5)->get("https://api.ipquery.io/{$ipAddress}");
@@ -41,7 +42,7 @@ class User extends Controller
         ];
     }
         
-    
+    //Registra un nuevo usuario
     public function register(Request $request){
         //validar los datos de entrada
         $validator = Validator::make($request->all(),[
@@ -96,6 +97,7 @@ class User extends Controller
         
     }
 
+    //inicia session el usuario
     public function login(Request $request, JWTService $jwtService){
         //validar los datos de entrada
         $validator = Validator::make($request->all(),[
@@ -209,6 +211,7 @@ class User extends Controller
         
     }
 
+    //Obtener usuario por id
     public function getUserById(Request $request, $id){
         try{
             //buscar elusuario por id
@@ -256,6 +259,160 @@ class User extends Controller
             return response()->json([
                 'status' => 'database_error',
                 'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    //actualizar usuario por id
+    public function updateUserById(Request $request, $id){
+
+        //validar los datos de entrada
+        $validator = Validator::make($request->all(),[
+            'name' => 'required|string|max:100|min:3',
+            'lastname' => 'required|string|max:100|min:3',
+            //'email' => 'required|email|max:100|unique:users',
+            'password' => 'required|string|min:8|confirmed',
+            'roles' => 'sometimes|in:manager,user'
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                'status' => 'validator_error',
+                'message' => $validator->errors()
+            ], 422);
+        }
+
+        try{
+            //buscar elusuario por id
+            //$user = UserModel::find($id);    
+            $user = UserModel::with('sessions')->find($id);        
+
+            //si no se encuentra el usuario
+            if(!$user){
+                return response()->json([
+                    'status' => 'user_not_found',
+                    'message' => 'User not found'
+                ], 404);
+            }
+
+            //actualizar el usuario           
+            $user->name = $request->name;
+            $user->lastname = $request->lastname;
+            $user->email = $request->email;
+            $user->role = $request->role;
+            $user->is_active = $request->is_active;
+            $user->login_attempts = 0;
+            $user->save();
+
+            //retornar si se actualiza el usuario
+            return response()->json([
+                'status' => 'success',
+                'message' => 'User updated successfully',
+                'data' => $user
+            ], 200);
+
+        }catch(\Exception $e){
+            return response()->json([
+                'status' => 'database_error',
+                'message' => 'Error al actualizar el usuario: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    //eliminar usuario por id
+    public function deleteUserById(Request $request, $id){
+        try{
+            $user = UserModel::find($id);
+
+            //si no se encuentra el usuario
+            if(!$user){
+                return response()->json([
+                    'status' => 'user_not_found',
+                    'message' => 'User not found ' . $id
+                ],404);
+            }
+  
+            //eliminar el usuario
+            $user->delete();
+
+            //retornar si se elimino el usuario con exito
+            return response()->json([
+                'status' => 'success',
+                'message' => 'User delected successfully',
+                'user_id' => $user->id
+            ], 200);
+
+        }catch(\Exception $e){
+            return response()->json([
+                'status' => 'database_error',
+                'message' => 'Error al eliminar el usuario: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    //obtener el numero de usuarios por semana de registro
+    public function getUsersByWeek(Request $request){
+        try{
+            $usersByWeek = UserModel::selectRaw('YEAR(created_at) as year, WEEK(created_at) as week, COUNT(*) as total')
+                ->groupBy('year', 'week')
+                ->orderBy('year', 'desc')
+                ->orderBy('week', 'desc')
+                ->get();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Users by week retrieved successfully',
+                'data' => $usersByWeek
+            ], 200);
+        }catch(\Exception $e){
+            return response()->json([
+                'status' => 'database_error',
+                'message' => 'Error al obtener los usuarios: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    //obtener el numero de usuarios por mes de registro
+    public function getUsersByMonth(Request $request){
+        try{
+            $usersByMonth = UserModel::selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, COUNT(*) as total')
+                ->groupBy('year', 'month')
+                ->orderBy('year', 'desc')
+                ->orderBy('month', 'desc')
+                ->get();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Users by month retrieved successfully',
+                'data' => $usersByMonth
+            ], 200);
+        }catch(\Exception $e){
+            return response()->json([
+                'status' => 'database_error',
+                'message' => 'Error al obtener los usuarios: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    //obtener el numero de usuarios por dia de registro
+    public function getUsersByDay(Request $request){
+        try{
+            $usersByDay = UserModel::selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, DAY(created_at) as day, COUNT(*) as total')
+                ->groupBy('year', 'month', 'day')
+                ->orderBy('year', 'desc')
+                ->orderBy('month', 'desc')
+                ->orderBy('day', 'desc')
+                ->get();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Users by day retrieved successfully',
+                'data' => $usersByDay
+            ], 200);
+        }catch(\Exception $e){
+            return response()->json([
+                'status' => 'database_error',
+                'message' => 'Error al obtener los usuarios: ' . $e->getMessage()
             ], 500);
         }
     }
