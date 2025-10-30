@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class ApiKeyMiddleware
+{
+    /**
+     * Handle an incoming request.
+     *
+     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+
+        // fprzar que todas las aplicaciones espren y retornen un json
+        $request->headers->set('Accept', 'application/json');
+
+        $apiKey = $request->header('X-API-Key');
+
+        //obtener la api key del archivo .env
+        $validApiKey = config(key: 'app.api_key');
+
+        //comprobacion
+        if(!$apiKey || $apiKey!==$validApiKey){
+            return response()->json([
+                'error'=>'Unauthorize',
+                'message'=>'Invalida or missing API KEY'
+            ], 401);
+        }
+        return $next($request);
+    }
+}
