@@ -44,6 +44,7 @@ class User extends Controller
         
     //Registra un nuevo usuario
     public function register(Request $request){
+
         //validar los datos de entrada
         $validator = Validator::make($request->all(),[
             'name' => 'required|string|max:100|min:3',
@@ -61,6 +62,7 @@ class User extends Controller
         }
 
         try{
+            // creacion de nuevo usuario
             $user = UserModel::create([
                 'name' => $request->name,
                 'lastname' => $request->lastname,
@@ -124,7 +126,7 @@ class User extends Controller
                 ], 401);                
             }
 
-            //verificar si el usuari oesta activo
+            //verificar si el usuario esta activo
             if(!$user->is_active){
                 return response()->json([
                     'status' => 'user_not_active',
